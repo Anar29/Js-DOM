@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wishlist Card – DOM traversing vs. closest()</title>
+  <!-- Font Awesome for the heart icon -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkfAmKc9Qj4qVt8GJQGx9l0w7KQ6Qccuh1O84pGZ4Z8DN8+Y5pC8g7+8w==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <style>
+    :root { --card-w: 320px; }
+    body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, Noto Sans, "Apple Color Emoji"; background:#0b1020; color:#e8ecf1; display:grid; place-items:center; min-height:100dvh; }
+    .card { width:var(--card-w); background:#11182e; border-radius:20px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.35); }
+    .image { position:relative; height:200px; overflow:hidden; }
+    .image img { width:100%; height:100%; object-fit:cover; display:block; }
+    .heart { position:absolute; top:12px; right:12px; width:40px; height:40px; display:grid; place-items:center; border-radius:999px; background:rgba(255,255,255,.1); backdrop-filter: blur(4px); cursor:pointer; transition: transform .15s ease; }
+    .heart:hover { transform: scale(1.06); }
+    .heart i { font-size:18px; }
+    .cardContent { padding:16px; display:grid; gap:6px; }
+    .cardTitle { margin:0; font-size:20px; }
+    .cardText { margin:0; opacity:.8; }
+    .priceRow { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:8px; }
+    .cardPrice { font-weight:700; }
+    .shopBtn { padding:10px 14px; border:none; border-radius:12px; cursor:pointer; background:#4f46e5; color:white; font-weight:600; }
+    .log { max-width:min(92vw, 720px); margin-top:18px; font:12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; background:#0a0f1d; padding:12px; border-radius:12px; border:1px solid #223; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="image">
+      <div class="heart" aria-label="Add to wishlist" title="Add to wishlist"><i class="fa-regular fa-heart"></i></div>
+      <!-- Qeyd: Orijinal koddakı src URL-də tırnaq xətası var idi (&quot;). Düzəldildi. -->
+      <img src="https://picsum.photos/640/420" alt="Random" />
+    </div>
+    <div class="cardContent">
+      <h2 class="cardTitle">Card Title</h2>
+      <p class="cardText">Lorem, ipsum dolor.</p>
+      <div class="priceRow">
+        <span class="cardPrice">150Azn</span>
+        <button class="shopBtn">Buy Now</button>
+      </div>
+    </div>
+  </div>
+
+  <pre class="log" id="log">Kliklədikdə obyektlər burada görünəcək…</pre>
+
+  <script>
+    // Kiçik util: Mətndən qiymət və valyutanı çıxarmaq
+    const parsePrice = (txt) => {
+      const cleaned = txt.trim();
+      const num = cleaned.match(/[\d.,]+/g)?.join("") ?? ""; // 150, 150.00 və s.
+      const currency = cleaned.replace(/[\d.,\s]/g, "").trim() || ""; // Azn
+      const value = Number(num.replace(/\./g, "").replace(/,/g, "."));
+      return { value: isNaN(value) ? null : value, currency };
+    };
+
+    const logBox = document.getElementById('log');
+    const print = (label, obj) => {
+      const json = JSON.stringify(obj, null, 2);
+      logBox.textContent = `${label}:\n${json}\n\n` + logBox.textContent;
+      console.log(label, obj);
+    };
+
+    // 1) ELEMENTLƏR ÜZRƏ MANUAL KEÇİD (closest istifadə ETMƏDƏN)
+    function collectProductFromHeart_traversal(heartEl) {
+      // heart -> .image -> .card
+      const imageEl = heartEl.parentElement;                 // .image
+      const cardEl = imageEl.parentElement;                   // .card
+      const cardContent = cardEl.querySelector('.cardContent');
+
+      const titleEl = cardContent.querySelector('.cardTitle');
+      const textEl  = cardContent.querySelector('.cardText');
+      const priceEl = cardContent.querySelector('.cardPrice');
+      const imgEl   = imageEl.querySelector('img');
+
+      const { value: price, currency } = parsePrice(priceEl?.textContent || "");
+
+      return {
+        title: titleEl?.textContent?.trim() || null,
+        text:  textEl?.textContent?.trim() || null,
+        price,
+        currency,
+        image: imgEl?.getAttribute('src') || null,
+        // İstəsəniz əlavə metadata da yığa bilərsiniz
+        wishlist: true, // heart klikləndikdə wishliste əlavə edirik
+      };
+    }
+
+    // 2) closest() İSTİFADƏ EDƏRƏK QISA YOL
+    function collectProductFromHeart_closest(heartEl) {
+      const cardEl = heartEl.closest('.card');
+      const imageEl = cardEl?.querySelector('.image');
+      const titleEl = cardEl?.querySelector('.cardTitle');
+      const textEl  = cardEl?.querySelector('.cardText');
+      const priceEl = cardEl?.querySelector('.cardPrice');
+      const imgEl   = imageEl?.querySelector('img');
+
+      const { value: price, currency } = parsePrice(priceEl?.textContent || "");
+
+      return {
+        title: titleEl?.textContent?.trim() || null,
+        text:  textEl?.textContent?.trim() || null,
+        price,
+        currency,
+        image: imgEl?.getAttribute('src') || null,
+        wishlist: true,
+      };
+    }
+
+    // Hadisə: Heart ikonuna klikləndikdə hər iki üsulla konsola yazdır
+    document.querySelectorAll('.heart').forEach(heart => {
+      heart.addEventListener('click', (e) => {
+        const fromTraversal = collectProductFromHeart_traversal(e.currentTarget);
+        print('Traversal üsulu', fromTraversal);
+
+        const fromClosest = collectProductFromHeart_closest(e.currentTarget);
+        print('closest() üsulu', fromClosest);
+
+        // Vizual geribildirim (optional): seçilmiş kimi göstər
+        heart.classList.toggle('active');
+        heart.innerHTML = heart.classList.contains('active')
+          ? '<i class="fa-solid fa-heart"></i>'
+          : '<i class="fa-regular fa-heart"></i>';
+      });
+    });
+  </script>
+</body>
+</html>
